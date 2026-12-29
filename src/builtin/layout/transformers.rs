@@ -108,44 +108,51 @@ impl LayoutTransformer for Gaps {
     }
 }
 
-/// Reserve `px` pixels at the top of the screen.
-///
-/// Typically used for providing space for a status bar.
-#[derive(Debug, Clone)]
-pub struct ReserveTop {
-    /// The wrapped inner layout
-    pub layout: Box<dyn Layout>,
-    /// The number of pixels to reserve at the top of the screen
-    pub px: u32,
-}
-
-impl ReserveTop {
-    /// Wrap an existing [Layout] with the given reserved area.
-    pub fn wrap(layout: Box<dyn Layout>, px: u32) -> Box<dyn Layout> {
-        Box::new(Self { layout, px })
-    }
-}
-
-impl LayoutTransformer for ReserveTop {
-    fn transformed_name(&self) -> String {
-        self.layout.name()
-    }
-
-    fn inner_mut(&mut self) -> &mut Box<dyn Layout> {
-        &mut self.layout
-    }
-
-    fn transform_initial(&self, mut r: Rect) -> Rect {
-        if r.w == 0 || r.h == 0 {
-            return r;
+/// Macro to create ReserveTop and ReserveBottom
+macro_rules! reserve_transformer {
+    ($reserver:ident, $top:literal) => {
+        #[derive(Debug, Clone)]
+        /// Reserve `px` pixels at the top or bottom the screen.
+        /// Typically used for providing space for a status bar.
+        pub struct $reserver {
+            /// The wrapped inner layout
+            pub layout: Box<dyn Layout>,
+            /// The number of pixels to reserve at the top of the screen
+            pub px: u32,
         }
 
-        r.y += self.px as i32;
-        r.h -= self.px;
+        impl $reserver {
+            /// Wrap an existing [Layout] with the given reserved area.
+            pub fn wrap(layout: Box<dyn Layout>, px: u32) -> Box<dyn Layout> {
+                Box::new(Self { layout, px })
+            }
+        }
 
-        r
-    }
+        impl LayoutTransformer for $reserver {
+            fn transformed_name(&self) -> String {
+                self.layout.name()
+            }
+
+            fn inner_mut(&mut self) -> &mut Box<dyn Layout> {
+                &mut self.layout
+            }
+
+            fn transform_initial(&self, mut r: Rect) -> Rect {
+                if r.w == 0 || r.h == 0 {
+                    return r;
+                }
+                if $top {
+                    r.y += self.px as i32;
+                }
+                r.h = r.h.saturating_sub(self.px);
+                return r;
+            }
+        }
+    };
 }
+
+reserve_transformer!(ReserveTop, true);
+reserve_transformer!(ReserveBottom, false);
 
 #[cfg(test)]
 mod tests {
